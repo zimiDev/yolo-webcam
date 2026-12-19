@@ -1,6 +1,8 @@
 # 🎥 YOLOv8 Webcam
 
-Real-time object detection on a live webcam with YOLOv8 nano. Runs on a CPU, no GPU needed.
+Real-time object detection on a live webcam with YOLOv8 nano.
+
+**▶️ Try it in your browser: https://zimidev.github.io/yolo-webcam/** (phone or computer, nothing to install)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![YOLOv8](https://img.shields.io/badge/model-YOLOv8n-orange)
@@ -8,7 +10,20 @@ Real-time object detection on a live webcam with YOLOv8 nano. Runs on a CPU, no 
 
 ![Detections on a sample image](assets/demo.jpg)
 
-## 🚀 Quick start
+## 🌐 Web version
+
+The site in `docs/` runs the model inside the browser with ONNX Runtime Web: WebGPU at 640 px when available, otherwise WebAssembly on the CPU at 320 px. There is no server, and video never leaves the device. The interface is in Uzbek.
+
+It needs an up-to-date browser. Links opened inside Telegram or Instagram may not get camera access; open them in Chrome or Safari instead.
+
+```bash
+python -m http.server -d docs 8000      # run it locally at http://localhost:8000
+pip install onnx onnxslim               # then re-export the model:
+yolo export model=models/yolov8n.pt format=onnx dynamic=True simplify=True opset=17
+cp models/yolov8n.onnx docs/
+```
+
+## 🚀 Desktop version
 
 ```bash
 git clone https://github.com/zimiDev/yolo-webcam.git
@@ -56,7 +71,7 @@ Measured end to end on a live webcam, Intel Core i7-1165G7, CPU only:
 - Nano is the smallest YOLOv8 model: fast, but it misses small and distant objects.
 - Recordings use the frame rate measured when recording starts, so playback speed is approximate.
 
-Video is processed locally, and `captures/` is ignored by git.
+Both versions process video locally, and `captures/` is ignored by git.
 
 ## 🧪 Tests
 

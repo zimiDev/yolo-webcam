@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kamera nimani ko‘ryapti?</title>
+<meta name="description" content="Kamerangizdagi narsalarni real vaqtda taniydi. Video qurilmangizdan chiqmaydi.">
+<meta name="theme-color" content="#10201f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2310201f'/><path d='M7 12V7h5M20 7h5v5M25 20v5h-5M12 25H7v-5' fill='none' stroke='%23f2b441' stroke-width='3'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay" aria-hidden="true"></canvas>
+</main>
+
+<section id="intro">
+  <h1>Kamera nimani ko‘ryapti?</h1>
+  <p>Kamerani yoqing: odam, telefon, stakan, mashina va yana 76 turdagi narsani real vaqtda taniydi.</p>
+  <button id="start" class="primary">Kamerani yoqish</button>
+  <p class="note">Video qurilmangizning o‘zida tahlil qilinadi, hech qayerga yuborilmaydi. Birinchi ochilishda model va dastur yuklanadi.</p>
+  <p id="message" role="alert" hidden></p>
+</section>
+
+<footer id="bar" hidden>
+  <div id="readout"><strong id="seen" aria-live="off">Model yuklanmoqda…</strong><span id="speed"></span></div>
+  <label id="confidence">Aniqlik chegarasi <output id="confValue">40%</output>
+    <input id="conf" type="range" min="0.2" max="0.8" step="0.05" value="0.4"></label>
+  <div id="actions">
+    <button id="flip">Kamerani almashtirish</button>
+    <button id="snap">Rasmga olish</button>
+  </div>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
