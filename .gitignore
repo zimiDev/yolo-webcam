@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+
+# Trained models are large; share them via Releases or Hugging Face instead
+models/*
+!models/.gitkeep
+
+# Logs
+wandb/
+mlruns/
+lightning_logs/
+runs/
+*.log
+.gradio/
+flagged/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+.pytest_cache/
+
+# Webcam snapshots and recordings are private
+captures/
