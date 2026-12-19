@@ -5,6 +5,7 @@ const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d")
 const COLORS = ["#f2b441", "#5fd3bc", "#ff8a70", "#8fb8ff", "#d7a3ff", "#b7dc6a"];
 
 let worker, ready = false, busy = false, facing = "user", mirrored = true;
+let genderNote = "";
 let last = null, fps = 0, lastTime = 0;
 
 function cameraError(error) {
@@ -45,7 +46,8 @@ function startWorker() {
       ready = true;
       $("speed").dataset.backend = data.backend === "webgpu" ? "GPU" : "CPU";
       $("seen").textContent = "Tayyor";
-    } else if (data.type === "result") showResult(data);
+    } else if (data.type === "noGender") genderNote = ", jins modeli yuklanmadi";
+    else if (data.type === "result") showResult(data);
     else fail(data.message);
   };
   worker.onerror = (e) => fail(e.message || "worker");
@@ -60,6 +62,8 @@ function fail(message) {
   $("speed").textContent = message;
 }
 
+const nameOf = (b) => b.gender ?? LABELS[b.cls];
+
 function showResult(result) {
   busy = false;
   last = result;
@@ -71,10 +75,10 @@ function showResult(result) {
   lastTime = now;
 
   const counts = new Map();
-  for (const b of result.boxes) counts.set(b.cls, (counts.get(b.cls) ?? 0) + 1);
+  for (const b of result.boxes) counts.set(nameOf(b), (counts.get(nameOf(b)) ?? 0) + 1);
   $("seen").textContent = [...counts].sort((a, b) => b[1] - a[1])
-    .map(([cls, n]) => `${n} ta ${LABELS[cls]}`).join(", ") || "Tanish narsa ko‘rinmayapti";
-  $("speed").textContent = `Sekundiga ${fps.toFixed(fps < 10 ? 1 : 0)} kadr, ${$("speed").dataset.backend}`;
+    .map(([name, n]) => `${n} ta ${name}`).join(", ") || "Tanish narsa ko‘rinmayapti";
+  $("speed").textContent = `Sekundiga ${fps.toFixed(fps < 10 ? 1 : 0)} kadr, ${$("speed").dataset.backend}${genderNote}`;
   draw();
 }
 
@@ -86,10 +90,10 @@ function drawBoxes(c, boxes, view) {
     const w = (b.x2 - b.x1) * view.scale, h = (b.y2 - b.y1) * view.scale;
     const left = mirrored ? view.width - b.x2 * view.scale : b.x1 * view.scale;
     const x = view.x + left, y = view.y + b.y1 * view.scale;
-    c.strokeStyle = c.fillStyle = COLORS[b.cls % COLORS.length];
+    c.strokeStyle = c.fillStyle = b.gender === "ayol" ? COLORS[4] : b.gender ? COLORS[3] : COLORS[b.cls % COLORS.length];
     c.lineWidth = view.font / 5;
     c.strokeRect(x, y, w, h);
-    const text = `${LABELS[b.cls]} ${Math.round(b.score * 100)}%`;
+    const text = `${nameOf(b)} ${Math.round((b.genderScore ?? b.score) * 100)}%`;
     const lh = view.font * 1.6, lw = c.measureText(text).width + view.font;
     const lx = Math.max(view.x, Math.min(x, view.x + view.width - lw));
     const ly = Math.max(view.y, y - lh);
