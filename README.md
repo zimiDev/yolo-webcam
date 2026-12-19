@@ -12,7 +12,9 @@ Real-time object detection on a live webcam with YOLOv8 nano.
 
 ## 🌐 Web version
 
-The site in `docs/` runs the model inside the browser with ONNX Runtime Web: WebGPU at 640 px when available, otherwise WebAssembly on the CPU at 320 px. There is no server, and video never leaves the device. The interface is in Uzbek.
+The site in `docs/` runs the model inside the browser with ONNX Runtime Web: WebAssembly on the CPU at 320 px. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek.
+
+When a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `odam` (person). The desktop version does not have this.
 
 It needs an up-to-date browser. Links opened inside Telegram or Instagram may not get camera access; open them in Chrome or Safari instead.
 
@@ -69,6 +71,7 @@ Measured end to end on a live webcam, Intel Core i7-1165G7, CPU only:
 
 - The model knows only the 80 COCO classes (person, car, cup, laptop, ...). Anything else is missed or mislabelled.
 - Nano is the smallest YOLOv8 model: fast, but it misses small and distant objects.
+- The gender label is a guess from appearance. It can be wrong, more often with side views, poor light, masks and children, and it says nothing about how a person identifies. Its accuracy has not been measured here. Do not use it for decisions about people.
 - Recordings use the frame rate measured when recording starts, so playback speed is approximate.
 
 Both versions process video locally, and `captures/` is ignored by git.

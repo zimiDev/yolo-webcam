@@ -1,4 +1,5 @@
 // Runs the model off the main thread so the video stays smooth.
+import { addGender, loadGender } from "./gender.js";
 import { decode, letterbox } from "./postprocess.js";
 
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
@@ -48,7 +49,8 @@ async function init(forced) {
   const model = await download("./yolov8n.onnx");
   postMessage({ type: "preparing" });
   let backend = "wasm";
-  if (forced !== "wasm" && navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null))) {
+  // Opt-in only: on Intel Gen12 graphics WebGPU returned different, wrong boxes from run to run.
+  if (forced === "webgpu" && navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null))) {
     backend = "webgpu";
   }
   try {
@@ -62,6 +64,8 @@ async function init(forced) {
   canvas = new OffscreenCanvas(size, size);
   ctx = canvas.getContext("2d", { willReadFrequently: true });
   postMessage({ type: "ready", backend });
+  // Detection starts right away; gender labels appear once this arrives.
+  loadGender(() => postMessage({ type: "noGender" }));
 }
 
 async function detect(bitmap, conf) {
@@ -70,7 +74,6 @@ async function detect(bitmap, conf) {
   ctx.fillStyle = "rgb(114,114,114)";
   ctx.fillRect(0, 0, size, size);
   ctx.drawImage(bitmap, box.padX, box.padY, width * box.scale, height * box.scale);
-  bitmap.close();
   const rgba = ctx.getImageData(0, 0, size, size).data;
   const n = size * size;
   const pixels = new Float32Array(3 * n);
@@ -80,7 +83,10 @@ async function detect(bitmap, conf) {
     pixels[2 * n + i] = rgba[4 * i + 2] / 255;
   }
   const { data, dims } = await infer(pixels);
-  postMessage({ type: "result", width, height, boxes: decode(data, dims, box, width, height, conf) });
+  const boxes = decode(data, dims, box, width, height, conf);
+  await addGender(bitmap, boxes).catch((error) => console.warn("Gender check failed", error));
+  bitmap.close();
+  postMessage({ type: "result", width, height, boxes });
 }
 
 onmessage = async ({ data }) => {
