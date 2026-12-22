@@ -13,6 +13,8 @@ venv/
 # Trained models are large; share them via Releases or Hugging Face instead
 models/*
 !models/.gitkeep
+# CLIP text encoder, downloaded by ultralytics while building the model
+weights/
 
 # Logs
 wandb/

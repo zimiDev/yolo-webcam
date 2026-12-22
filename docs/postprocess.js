@@ -1,4 +1,4 @@
-// Pure functions: YOLOv8 output -> boxes in source-image pixels.
+// Pure functions: YOLOv8 / YOLO-World output -> boxes in source-image pixels.
 
 export function letterbox(width, height, size) {
   const scale = Math.min(size / width, size / height);
@@ -14,13 +14,14 @@ function iou(a, b) {
 }
 
 // data has shape [4 + classes, anchors], stored row by row.
-export function decode(data, [, rows, anchors], box, width, height, conf, maxIou = 0.6) {
+// `offset` is added to the class index, for a model whose first class is not id 0.
+export function decode(data, [, rows, anchors], box, width, height, conf, offset = 0, maxIou = 0.6) {
   const found = [];
   for (let i = 0; i < anchors; i++) {
     let score = conf, cls = -1;
     for (let c = 4; c < rows; c++) {
       const s = data[c * anchors + i];
-      if (s >= score) { score = s; cls = c - 4; }
+      if (s >= score) { score = s; cls = c - 4 + offset; }
     }
     if (cls < 0) continue;
     const cx = data[i], cy = data[anchors + i];
