@@ -17,11 +17,11 @@ Real-time detection of **1500 object classes** on a live webcam. Two models look
 
 ## 🌐 Web version
 
-The site in `docs/` runs both models inside the browser with ONNX Runtime Web: WebAssembly on the CPU at 320 px. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek; the 80 COCO classes have Uzbek names and the other 1420 are shown in English.
+The site in `docs/` runs both models inside the browser with ONNX Runtime Web: WebAssembly on the CPU at 320 px. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek; all 1500 class names are shown in English.
 
 The first visit downloads both models, about 67 MB (54 MB YOLO-World and 13 MB YOLOv8n), so prefer Wi-Fi on a phone. It is slow on a CPU, see [Speed](#-speed).
 
-When a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `odam` (person). The desktop version does not have this.
+When a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `person`. The desktop version does not have this.
 
 It needs an up-to-date browser. Links opened inside Telegram or Instagram may not get camera access; open them in Chrome or Safari instead.
 

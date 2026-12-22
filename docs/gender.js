@@ -2,7 +2,7 @@
 // Faces are read in a second worker, one person at a time, so a slow device
 // gets its labels later instead of a lower frame rate.
 const PERSON = 0;
-const MIN_SCORE = 0.75; // below this the label stays "odam"
+const MIN_SCORE = 0.75; // below this the label stays "person"
 const KEEP_MS = 1500; // forget people who left the frame
 
 let worker, waiting = null; // the track whose face is being read

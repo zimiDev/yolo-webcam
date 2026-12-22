@@ -1,4 +1,4 @@
-import { LABELS } from "./labels.js";
+import { CLASSES } from "./classes.js";
 
 const $ = (id) => document.getElementById(id);
 const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d");
@@ -62,7 +62,7 @@ function fail(message) {
   $("speed").textContent = message;
 }
 
-const nameOf = (b) => b.gender ?? LABELS[b.cls];
+const nameOf = (b) => b.gender ?? CLASSES[b.cls];
 
 function showResult(result) {
   busy = false;
