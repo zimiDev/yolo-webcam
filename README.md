@@ -1,18 +1,25 @@
-# 🎥 YOLOv8 Webcam
+# 🎥 YOLO Webcam
 
-Real-time object detection on a live webcam with YOLOv8 nano.
+Real-time detection of **1500 object classes** on a live webcam. Two models look at every frame and their results are merged:
+
+| Model | Classes |
+|---|---|
+| YOLOv8 nano | the 80 COCO classes (person, car, cup, laptop, ...) |
+| YOLO-World v2 small | the other 1420 names |
 
 **▶️ Try it in your browser: https://zimidev.github.io/yolo-webcam/** (phone or computer, nothing to install)
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![YOLOv8](https://img.shields.io/badge/model-YOLOv8n-orange)
+![YOLO-World](https://img.shields.io/badge/model-YOLOv8n_%2B_YOLO--World-orange)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
 
 ![Detections on a sample image](assets/demo.jpg)
 
 ## 🌐 Web version
 
-The site in `docs/` runs the model inside the browser with ONNX Runtime Web: WebAssembly on the CPU at 320 px. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek.
+The site in `docs/` runs both models inside the browser with ONNX Runtime Web: WebAssembly on the CPU at 320 px. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek; the 80 COCO classes have Uzbek names and the other 1420 are shown in English.
+
+The first visit downloads both models, about 67 MB (54 MB YOLO-World and 13 MB YOLOv8n), so prefer Wi-Fi on a phone. It is slow on a CPU, see [Speed](#-speed).
 
 When a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `odam` (person). The desktop version does not have this.
 
@@ -20,9 +27,6 @@ It needs an up-to-date browser. Links opened inside Telegram or Instagram may no
 
 ```bash
 python -m http.server -d docs 8000      # run it locally at http://localhost:8000
-pip install onnx onnxslim               # then re-export the model:
-yolo export model=models/yolov8n.pt format=onnx dynamic=True simplify=True opset=17
-cp models/yolov8n.onnx docs/
 ```
 
 ## 🚀 Desktop version
@@ -37,7 +41,28 @@ pip install -r requirements.txt
 python app.py
 ```
 
-The weights (`models/yolov8n.pt`, 6 MB) are downloaded on the first run.
+The first run downloads `models/yolov8n.pt` (6 MB) and builds `models/yolo-world-1420.pt`: it downloads the YOLO-World weights (26 MB) and the CLIP text encoder (about 340 MB, saved in the ultralytics weights folder), turns the 1420 names into embeddings and saves the result. Later runs load those files directly. Installing CLIP from `requirements.txt` needs `git`.
+
+## 📚 Vocabulary
+
+No model is trained here. [YOLO-World](https://docs.ultralytics.com/models/yolo-world/) detects objects from their names, and the names are fixed in [`vocab/objects1500.txt`](vocab/objects1500.txt): the 80 COCO classes first (same ids as COCO models, 0 is `person`), then names from LVIS, Objects365 and Open Images, up to 1500. Plurals and repeats are removed, and the list is cut at 1500, so the last names from Open Images (alphabetically after `light`) are left out. YOLOv8n handles ids 0–79 and YOLO-World ids 80–1499.
+
+To regenerate the list and the model:
+
+```bash
+python -m scripts.build_vocab            # vocab/objects1500.txt
+pip install onnx onnxslim
+python -m scripts.export_world           # models/yolo-world-1420.pt, docs/yolo-world-1420.onnx, docs/classes.js
+```
+
+After editing only the list, run the second command; it rebuilds the model.
+
+The browser's COCO model is exported separately:
+
+```bash
+yolo export model=models/yolov8n.pt format=onnx dynamic=True simplify=True opset=17
+cp models/yolov8n.onnx docs/
+```
 
 ## ⌨️ Keys
 
@@ -52,6 +77,9 @@ The weights (`models/yolov8n.pt`, 6 MB) are downloaded on the first run.
 
 ```bash
 python app.py --imgsz 320                        # faster, weaker on small objects
+python app.py --no-world                         # only the 80 COCO classes, much faster
+python app.py --weights my-coco-model.pt         # replaces YOLOv8n
+python app.py --world-weights my-world-model.pt  # replaces the 1420-class model
 python app.py --classes person "cell phone"      # only these classes
 python app.py --conf 0.6                         # fewer, more certain detections
 python app.py --source video.mp4                 # a video file instead of the camera
@@ -60,17 +88,22 @@ python app.py --no-window                        # print detections to the termi
 
 ## 📊 Speed
 
-Measured end to end on a live webcam, Intel Core i7-1165G7, CPU only:
+Model time per frame on the sample image (810×1080), Intel Core i7-1165G7, CPU only. Camera and drawing time are not included, and live webcam speed has not been measured.
 
-| `--imgsz` | FPS |
-|---|---|
-| 640 (default) | about 15 |
-| 320 | about 19 |
+| Desktop, `--imgsz` | Both models (default) | `--no-world` |
+|---|---|---|
+| 640 (default) | about 250 ms (4 FPS) | about 40 ms |
+| 320 | about 85 ms (12 FPS) | about 18 ms |
+
+The web version runs YOLOv8n on every frame but YOLO-World only on every 6th (`WORLD_EVERY` in `docs/worker.js`), showing its last boxes in between, so people and the other COCO objects stay live while rarer objects update about once a second. Its WebAssembly path at 320 px, run in Node on the same machine, averaged about **255 ms per frame (4 FPS)**; with YOLO-World on every frame it was about 720 ms, and YOLOv8n alone about 115 ms. It has not been timed in a browser or on a phone.
 
 ## ⚠️ Limitations
 
-- The model knows only the 80 COCO classes (person, car, cup, laptop, ...). Anything else is missed or mislabelled.
-- Nano is the smallest YOLOv8 model: fast, but it misses small and distant objects.
+- **Why two models:** YOLO-World alone, given all 1500 names, often missed people. On the sample image its best `person` score was about 0.3, below the threshold of 0.4, against about 0.9 with only the 80 COCO names. So YOLOv8n keeps the COCO classes, at the cost of speed and a bigger download.
+- 1500 names does not mean 1500 reliable classes. Rare and very specific names are often missed or confused with similar ones. Accuracy has not been measured here.
+- One object can be boxed by both models under different names: the sample bus is both `bus` and `school bus`, and a person also gets a box for their `trench coat`.
+- Some names overlap in meaning (for example `couch` and `sofa`), so one object can get either label.
+- These are small models: they miss small and distant objects, especially at 320 px.
 - The gender label is a guess from appearance. It can be wrong, more often with side views, poor light, masks and children, and it says nothing about how a person identifies. Its accuracy has not been measured here. Do not use it for decisions about people.
 - Recordings use the frame rate measured when recording starts, so playback speed is approximate.
 
@@ -85,4 +118,6 @@ python -m pytest
 
 ## 📄 Credits and license
 
-Model and sample image: [Ultralytics](https://github.com/ultralytics/ultralytics), AGPL-3.0. This project uses the same license.
+Models (YOLOv8 nano and [YOLO-World](https://docs.ultralytics.com/models/yolo-world/) v2 small) and sample image: [Ultralytics](https://github.com/ultralytics/ultralytics), AGPL-3.0. This project uses the same license.
+
+Class names come from [COCO](https://cocodataset.org), [LVIS](https://www.lvisdataset.org), [Objects365](https://www.objects365.org) and [Open Images](https://storage.googleapis.com/openimages/web/index.html), as listed in the dataset files bundled with Ultralytics.

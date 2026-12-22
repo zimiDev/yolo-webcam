@@ -8,27 +8,43 @@ const BACKENDS = {
   wasm: { file: "ort.wasm.min.mjs", size: 320 }, // smaller input keeps CPUs usable
 };
 
-let ort, session, size, canvas, ctx;
+// Two models on the same frame; `offset` is the global id of a model's first class.
+const MODELS = [
+  { url: "./yolov8n.onnx", offset: 0 }, // the 80 COCO classes
+  { url: "./yolo-world-1420.onnx", offset: 80 }, // everything else
+];
 
-async function download(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`model: HTTP ${res.status}`);
-  const total = Number(res.headers.get("content-length"));
-  const encoded = res.headers.get("content-encoding");
-  const reader = res.body.getReader();
-  const chunks = [];
+// YOLO-World is ~6x slower than yolov8n on wasm, so it runs on every Nth frame
+// and its last boxes are shown in between; people and COCO objects stay live.
+const WORLD_EVERY = 6;
+
+let ort, sessions, size, canvas, ctx;
+let frame = 0, worldBoxes = [];
+
+async function download(urls) {
+  const responses = await Promise.all(urls.map((url) => fetch(url)));
+  const failed = responses.find((res) => !res.ok);
+  if (failed) throw new Error(`model: HTTP ${failed.status}`);
+  // Progress needs every size, and compressed responses report the wrong one.
+  const sizes = responses.map((res) =>
+    res.headers.get("content-encoding") ? 0 : Number(res.headers.get("content-length")));
+  const total = sizes.every(Boolean) ? sizes.reduce((a, b) => a + b) : 0;
   let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    if (total && !encoded) postMessage({ type: "progress", value: got / total });
-  }
-  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+  return Promise.all(responses.map(async (res) => {
+    const reader = res.body.getReader();
+    const chunks = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      if (total) postMessage({ type: "progress", value: got / total });
+    }
+    return new Uint8Array(await new Blob(chunks).arrayBuffer());
+  }));
 }
 
-async function infer(pixels) {
+async function infer(session, pixels) {
   const input = new ort.Tensor("float32", pixels, [1, 3, size, size]);
   const outputs = await session.run({ [session.inputNames[0]]: input });
   const out = outputs[session.outputNames[0]];
@@ -36,17 +52,21 @@ async function infer(pixels) {
   return { data, dims: out.dims };
 }
 
-async function start(backend, model) {
+async function start(backend, models) {
   ort = await import(ORT + BACKENDS[backend].file);
   ort.env.wasm.wasmPaths = ORT;
   ort.env.wasm.numThreads = 1; // GitHub Pages is not cross-origin isolated
   size = BACKENDS[backend].size;
-  session = await ort.InferenceSession.create(model, { executionProviders: [backend] });
-  await infer(new Float32Array(3 * size * size)); // warm-up, and proof it works
+  sessions = [];
+  for (const [i, model] of models.entries()) {
+    const session = await ort.InferenceSession.create(model, { executionProviders: [backend] });
+    await infer(session, new Float32Array(3 * size * size)); // warm-up, and proof it works
+    sessions.push({ session, offset: MODELS[i].offset });
+  }
 }
 
 async function init(forced) {
-  const model = await download("./yolov8n.onnx");
+  const models = await download(MODELS.map((m) => m.url));
   postMessage({ type: "preparing" });
   let backend = "wasm";
   // Opt-in only: on Intel Gen12 graphics WebGPU returned different, wrong boxes from run to run.
@@ -54,12 +74,12 @@ async function init(forced) {
     backend = "webgpu";
   }
   try {
-    await start(backend, model);
+    await start(backend, models);
   } catch (error) {
     if (backend === "wasm") throw error;
     console.warn("WebGPU failed, using WebAssembly", error);
     backend = "wasm";
-    await start(backend, model);
+    await start(backend, models);
   }
   canvas = new OffscreenCanvas(size, size);
   ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -82,8 +102,14 @@ async function detect(bitmap, conf) {
     pixels[n + i] = rgba[4 * i + 1] / 255;
     pixels[2 * n + i] = rgba[4 * i + 2] / 255;
   }
-  const { data, dims } = await infer(pixels);
-  const boxes = decode(data, dims, box, width, height, conf);
+  const [coco, world] = sessions; // one at a time: wasm cannot run them together
+  let { data, dims } = await infer(coco.session, pixels);
+  const boxes = decode(data, dims, box, width, height, conf, coco.offset);
+  if (frame++ % WORLD_EVERY === 0) {
+    ({ data, dims } = await infer(world.session, pixels));
+    worldBoxes = decode(data, dims, box, width, height, conf, world.offset);
+  }
+  boxes.push(...worldBoxes.map((b) => ({ ...b })));
   await addGender(bitmap, boxes).catch((error) => console.warn("Gender check failed", error));
   bitmap.close();
   postMessage({ type: "result", width, height, boxes });

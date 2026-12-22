@@ -1,4 +1,6 @@
-"""Real-time object detection on a webcam with YOLOv8 nano.
+"""Real-time detection of 1500 object classes on a webcam.
+
+YOLOv8 nano finds the 80 COCO classes and YOLO-World v2 small the other 1420.
 
 Run from the repository root:  python app.py
 Keys:  q / Esc quit,  s snapshot,  r start or stop recording,  space pause
@@ -13,17 +15,22 @@ import cv2
 from ultralytics import YOLO
 
 from src.overlay import FpsMeter, draw_detections, draw_status, summarize
+from src.world import COCO_COUNT, WEIGHTS, build_model
 
 ROOT = Path(__file__).resolve().parent
 CAPTURES = ROOT / "captures"
-WINDOW = "YOLOv8 webcam"
+WINDOW = "YOLO webcam"
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="YOLOv8 webcam object detection")
+    p = argparse.ArgumentParser(description="YOLO webcam object detection")
     p.add_argument("--source", default="0", help="camera index or video file (default: 0)")
     p.add_argument("--weights", default=str(ROOT / "models" / "yolov8n.pt"),
-                   help="downloaded automatically if missing")
+                   help="80-class COCO model, downloaded automatically if missing")
+    p.add_argument("--world-weights", default=str(WEIGHTS),
+                   help="model for the other 1420 classes, built automatically if missing")
+    p.add_argument("--no-world", action="store_true",
+                   help="detect only the 80 COCO classes; much faster")
     p.add_argument("--conf", type=float, default=0.4, help="minimum confidence")
     p.add_argument("--imgsz", type=int, default=640, help="inference size; 320 is faster")
     p.add_argument("--classes", nargs="+", metavar="NAME",
@@ -55,17 +62,46 @@ def class_ids(names, wanted):
     by_name = {name: i for i, name in names.items()}
     unknown = [w for w in wanted if w not in by_name]
     if unknown:
-        sys.exit(f"Unknown classes: {', '.join(unknown)}\nAvailable: {', '.join(by_name)}")
+        available = ", ".join(by_name)
+        if len(by_name) > 100:
+            available = "see vocab/objects1500.txt"
+        sys.exit(f"Unknown classes: {', '.join(unknown)}\nAvailable: {available}")
     return [by_name[w] for w in wanted]
 
 
-def detect(model, frame, args, ids):
-    result = model.predict(frame, conf=args.conf, imgsz=args.imgsz, classes=ids,
-                           verbose=False)[0]
-    return [
-        (int(b.cls), model.names[int(b.cls)], float(b.conf), tuple(map(int, b.xyxy[0])))
-        for b in result.boxes
-    ]
+def load_models(args):
+    """[(global id of the model's first class, model), ...]"""
+    models = [(0, YOLO(args.weights))]
+    if not args.no_world:
+        if Path(args.world_weights).resolve() == WEIGHTS and not WEIGHTS.exists():
+            print("Building the YOLO-World model (first run only, downloads about 400 MB)...")
+            build_model()
+        models.append((COCO_COUNT, YOLO(args.world_weights)))  # YOLO() handles world models
+    return models
+
+
+def plan_detection(models, wanted):
+    """[(offset, model, its own class ids or None), ...], without models that have nothing to find."""
+    names = {offset + i: name for offset, model in models for i, name in model.names.items()}
+    ids = class_ids(names, wanted)
+    if ids is None:
+        return [(offset, model, None) for offset, model in models]
+    plan = [(offset, model, [i - offset for i in ids if i - offset in model.names])
+            for offset, model in models]
+    return [step for step in plan if step[2]]
+
+
+def detect(plan, frame, conf, imgsz):
+    """Run every planned model on the frame and merge the results, with global class ids."""
+    detections = []
+    for offset, model, ids in plan:
+        result = model.predict(frame, conf=conf, imgsz=imgsz, classes=ids, verbose=False)[0]
+        detections += [
+            (offset + int(b.cls), model.names[int(b.cls)], float(b.conf),
+             tuple(map(int, b.xyxy[0])))
+            for b in result.boxes
+        ]
+    return detections
 
 
 def capture_path(suffix):
@@ -75,8 +111,7 @@ def capture_path(suffix):
 
 def main():
     args = parse_args()
-    model = YOLO(args.weights)
-    ids = class_ids(model.names, args.classes)
+    plan = plan_detection(load_models(args), args.classes)
     cap, is_camera = open_source(args.source, args.width, args.height)
     meter, writer, frames = FpsMeter(), None, 0
 
@@ -90,7 +125,7 @@ def main():
             if is_camera:
                 frame = cv2.flip(frame, 1)  # mirror view
 
-            detections = detect(model, frame, args, ids)
+            detections = detect(plan, frame, args.conf, args.imgsz)
             fps = meter.tick()
             frames += 1
             status = f"{fps:4.1f} FPS | {summarize([d[1] for d in detections])}"
