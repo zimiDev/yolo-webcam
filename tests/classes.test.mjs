@@ -8,16 +8,13 @@ const toUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toS
 const read = (name) => readFile(new URL(`../docs/${name}`, import.meta.url), "utf8");
 const classesUrl = toUrl(await read("classes.js"));
 const { CLASSES } = await import(classesUrl);
-const { LABELS } = await import(toUrl((await read("labels.js")).replace("./classes.js", classesUrl)));
 
-test("1500 names, Uzbek for the COCO ids and English after them", () => {
+test("1500 English names, COCO first", () => {
   assert.equal(CLASSES.length, 1500);
-  assert.equal(LABELS.length, 1500);
+  assert.equal(new Set(CLASSES).size, 1500);
   assert.equal(CLASSES[0], "person");
-  assert.equal(LABELS[0], "odam");
-  assert.equal(LABELS[79], "tish cho‘tkasi");
-  assert.equal(LABELS[1499], CLASSES[1499]);
-  assert.match(LABELS[1499], /^[\x20-\x7eéèñ'-]+$/);
+  assert.equal(CLASSES[79], "toothbrush");
+  for (const name of CLASSES) assert.match(name, /^[\x20-\x7eéèñ'-]+$/);
 });
 
 test("decode shifts class ids by the model's offset", async () => {
