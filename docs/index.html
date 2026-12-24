@@ -17,9 +17,15 @@
 
 <section id="intro">
   <h1>Kamera nimani ko‘ryapti?</h1>
-  <p>Kamerani yoqing: odam, telefon, stakan, mashina va boshqa narsalarni real vaqtda taniydi: jami 1500 tur (nomlari inglizcha chiqadi). Yuz ko‘rinsa, erkak yoki ayol ekanini ham taxmin qiladi.</p>
+  <p>Kamera odam va buyumlarni taniydi, nomlarini inglizcha ko‘rsatadi. Fast kamroq trafik sarflaydi. Full ko‘proq narsani taniydi, lekin sekinroq ishlaydi.</p>
+  <label id="modeLabel">Rejim
+    <select id="mode">
+      <option value="fast" selected>Fast · 80 tur · ≈13 MB</option>
+      <option value="full">Full · 1500 tur · ≈67 MB</option>
+    </select>
+  </label>
   <button id="start" class="primary">Kamerani yoqish</button>
-  <p class="note">Video qurilmangizning o‘zida tahlil qilinadi, hech qayerga yuborilmaydi. Jins yuz ko‘rinishidan taxmin qilinadi va xato bo‘lishi mumkin. Birinchi ochilishda model (taxminan 67 MB) va dastur yuklanadi.</p>
+  <p class="note">Video qurilmangizdan chiqmaydi. Ko‘rsatilgan hajmga dastur va yuzga qarab jinsni taxmin qiluvchi model kirmaydi. Bu taxmin xato bo‘lishi mumkin.</p>
   <p id="message" role="alert" hidden></p>
 </section>
 
@@ -28,7 +34,7 @@
   <label id="confidence">Aniqlik chegarasi <output id="confValue">40%</output>
     <input id="conf" type="range" min="0.2" max="0.8" step="0.05" value="0.4"></label>
   <div id="actions">
-    <button id="flip">Kamerani almashtirish</button>
+    <button id="flip" hidden>Kamerani almashtirish</button>
     <button id="snap">Rasmga olish</button>
   </div>
 </footer>

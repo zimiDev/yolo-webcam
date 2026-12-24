@@ -38,8 +38,18 @@ async function openCamera() {
 }
 
 function startWorker() {
+  // Each mode owns its sessions and cached boxes. Keep the camera and loop running.
+  worker?.terminate();
+  ready = busy = false;
+  last = null;
+  fps = lastTime = 0;
+  genderNote = "";
+  draw();
+  $("seen").textContent = "Model yuklanmoqda…";
+  $("speed").textContent = "";
   worker = new Worker("./worker.js", { type: "module" });
-  worker.onmessage = ({ data }) => {
+  worker.onmessage = ({ data, target }) => {
+    if (target !== worker) return;
     if (data.type === "progress") $("seen").textContent = `Model yuklanmoqda… ${Math.round(data.value * 100)}%`;
     else if (data.type === "preparing") $("seen").textContent = "Model tayyorlanmoqda…";
     else if (data.type === "ready") {
@@ -50,15 +60,18 @@ function startWorker() {
     else if (data.type === "result") showResult(data);
     else fail(data.message);
   };
-  worker.onerror = (e) => fail(e.message || "worker");
-  worker.postMessage({ type: "init", backend: new URLSearchParams(location.search).get("backend") });
+  worker.onerror = (e) => {
+    if (e.target === worker) fail(e.message || "worker");
+  };
+  const backend = new URLSearchParams(location.search).get("backend");
+  worker.postMessage({ type: "init", backend, mode: $("mode").value });
 }
 
 function fail(message) {
   ready = false;
   last = null;
   draw();
-  $("seen").textContent = "Model ishlamadi. Sahifani yangilang yoki brauzerni yangi versiyaga o‘tkazing.";
+  $("seen").textContent = "Model ishlamadi. Boshqa rejimni tanlang yoki sahifani yangilang.";
   $("speed").textContent = message;
 }
 
@@ -118,11 +131,13 @@ function draw() {
 async function loop() {
   if (ready && !busy && !document.hidden && video.readyState >= 2 && video.videoWidth) {
     busy = true;
+    const current = worker;
     try {
       const bitmap = await createImageBitmap(video);
-      worker.postMessage({ type: "detect", bitmap, conf: Number($("conf").value) }, [bitmap]);
+      if (current !== worker) bitmap.close();
+      else current.postMessage({ type: "detect", bitmap, conf: Number($("conf").value) }, [bitmap]);
     } catch {
-      busy = false; // the frame vanished while the camera was switching
+      if (current === worker) busy = false; // the frame vanished while the camera was switching
     }
   }
   requestAnimationFrame(loop);
@@ -140,11 +155,13 @@ $("start").onclick = async () => {
     return;
   }
   $("intro").hidden = true;
+  $("confidence").before($("modeLabel"));
   $("bar").hidden = false;
-  const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
-  $("flip").hidden = cameras.length < 2;
+  $("mode").onchange = startWorker;
   startWorker();
   loop();
+  const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+  $("flip").hidden = cameras.length < 2;
 };
 
 $("flip").onclick = async () => {
