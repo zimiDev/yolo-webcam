@@ -17,7 +17,8 @@ const WORLD = { url: "./yolo-world-1420.onnx", offset: 80 };
 const WORLD_EVERY = 6;
 
 let ort, sessions, size, canvas, ctx;
-let frame = 0, worldBoxes = [];
+let frame = 0, worldBoxes = [], lastConf;
+let pixels;
 
 async function download(models) {
   const responses = await Promise.all(models.map(({ url }) => fetch(url)));
@@ -64,7 +65,7 @@ async function start(backend, models) {
   }
 }
 
-async function init(forced, mode) {
+async function init(forced, mode, face) {
   const models = await download(mode === "full" ? [COCO, WORLD] : [COCO]);
   postMessage({ type: "preparing" });
   let backend = "wasm";
@@ -84,10 +85,11 @@ async function init(forced, mode) {
   ctx = canvas.getContext("2d", { willReadFrequently: true });
   postMessage({ type: "ready", backend });
   // Detection starts right away; gender labels appear once this arrives.
-  loadGender(() => postMessage({ type: "noGender" }));
+  if (face) loadGender(() => postMessage({ type: "noGender" }));
 }
 
 async function detect(bitmap, conf) {
+  const started = performance.now();
   const { width, height } = bitmap;
   const box = letterbox(width, height, size);
   ctx.fillStyle = "rgb(114,114,114)";
@@ -95,7 +97,7 @@ async function detect(bitmap, conf) {
   ctx.drawImage(bitmap, box.padX, box.padY, width * box.scale, height * box.scale);
   const rgba = ctx.getImageData(0, 0, size, size).data;
   const n = size * size;
-  const pixels = new Float32Array(3 * n);
+  pixels ??= new Float32Array(3 * n);
   for (let i = 0; i < n; i++) {
     pixels[i] = rgba[4 * i] / 255;
     pixels[n + i] = rgba[4 * i + 1] / 255;
@@ -105,22 +107,24 @@ async function detect(bitmap, conf) {
   let { data, dims } = await infer(coco.session, pixels);
   const boxes = decode(data, dims, box, width, height, conf, coco.offset);
   if (world) {
-    if (frame++ % WORLD_EVERY === 0) {
+    if (frame++ % WORLD_EVERY === 0 || lastConf !== conf) {
       ({ data, dims } = await infer(world.session, pixels));
       worldBoxes = decode(data, dims, box, width, height, conf, world.offset);
     }
+    lastConf = conf;
     boxes.push(...worldBoxes.map((b) => ({ ...b })));
   }
   await addGender(bitmap, boxes).catch((error) => console.warn("Gender check failed", error));
   bitmap.close();
-  postMessage({ type: "result", width, height, boxes });
+  postMessage({ type: "result", width, height, boxes, ms: performance.now() - started });
 }
 
 onmessage = async ({ data }) => {
   try {
-    if (data.type === "init") await init(data.backend, data.mode);
+    if (data.type === "init") await init(data.backend, data.mode, data.face);
     else await detect(data.bitmap, data.conf);
   } catch (error) {
     postMessage({ type: "error", message: String(error?.message ?? error) });
   }
 };
+

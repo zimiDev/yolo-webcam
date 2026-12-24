@@ -17,16 +17,16 @@ Real-time detection of up to **1500 object classes** on a live webcam. The brows
 
 ## 🌐 Web version
 
-The site in `docs/` runs detection in the browser with ONNX Runtime Web. It uses WebAssembly on the CPU at 320 px by default. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek; all 1500 class names are shown in English.
+The site in `docs/` runs detection in the browser with ONNX Runtime Web. It uses WebAssembly on the CPU at 320 px by default. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface supports English and Uzbek; class names are shown in English. It offers a local image test (the bundled sample is an already-annotated example), camera start/stop, fullscreen, snapshots, and live processing metrics.
 
 Choose a mode before starting the camera or switch while it runs. Switching restarts detection and keeps the camera open.
 
 - **Fast (default)** detects 80 COCO classes with YOLOv8n (about 13 MB). It never requests YOLO-World.
 - **Full** detects 1500 classes with YOLOv8n and YOLO-World (about 67 MB total). It runs more slowly on a CPU. See [Speed](#-speed).
 
-These sizes cover the object detectors only. The runtime and face models load separately in both modes.
+These sizes cover the object detectors only. The runtime loads separately in both modes, and the face model loads only if enabled.
 
-When a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `person`. The desktop version does not have this.
+Optional face-based label guesses are disabled by default. If enabled, when a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `person`. The desktop version does not have this.
 
 It needs an up-to-date browser. Links opened inside Telegram or Instagram may not get camera access; open them in Chrome or Safari instead.
 
@@ -127,3 +127,4 @@ node --test tests/*.test.mjs  # Node 22.15+ or 24, no webcam or weights needed
 Models (YOLOv8 nano and [YOLO-World](https://docs.ultralytics.com/models/yolo-world/) v2 small) and sample image: [Ultralytics](https://github.com/ultralytics/ultralytics), AGPL-3.0. This project uses the same license.
 
 Class names come from [COCO](https://cocodataset.org), [LVIS](https://www.lvisdataset.org), [Objects365](https://www.objects365.org) and [Open Images](https://storage.googleapis.com/openimages/web/index.html), as listed in the dataset files bundled with Ultralytics.
+

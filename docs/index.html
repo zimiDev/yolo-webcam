@@ -1,43 +1,34 @@
-<!DOCTYPE html>
-<html lang="uz">
+<!doctype html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kamera nimani ko‘ryapti?</title>
-<meta name="description" content="Kamerangizdagi narsalarni real vaqtda taniydi. Video qurilmangizdan chiqmaydi.">
-<meta name="theme-color" content="#10201f">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2310201f'/><path d='M7 12V7h5M20 7h5v5M25 20v5h-5M12 25H7v-5' fill='none' stroke='%23f2b441' stroke-width='3'/></svg>">
-<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#0b0d10">
+<meta name="description" content="Real-time, on-device object detection with YOLO. Try 80 or up to 1500 object classes in your browser.">
+<title>YOLO Webcam — zimiDev</title>
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<main id="stage">
-  <video id="video" playsinline muted autoplay></video>
-  <canvas id="overlay" aria-hidden="true"></canvas>
-</main>
-
-<section id="intro">
-  <h1>Kamera nimani ko‘ryapti?</h1>
-  <p>Kamera odam va buyumlarni taniydi, nomlarini inglizcha ko‘rsatadi. Fast kamroq trafik sarflaydi. Full ko‘proq narsani taniydi, lekin sekinroq ishlaydi.</p>
-  <label id="modeLabel">Rejim
-    <select id="mode">
-      <option value="fast" selected>Fast · 80 tur · ≈13 MB</option>
-      <option value="full">Full · 1500 tur · ≈67 MB</option>
-    </select>
-  </label>
-  <button id="start" class="primary">Kamerani yoqish</button>
-  <p class="note">Video qurilmangizdan chiqmaydi. Ko‘rsatilgan hajmga dastur va yuzga qarab jinsni taxmin qiluvchi model kirmaydi. Bu taxmin xato bo‘lishi mumkin.</p>
-  <p id="message" role="alert" hidden></p>
+<header class="top"><a class="brand" href="./"><span class="brandmark">◎</span> YOLO<span> / </span><span data-t="workspace">Webcam</span></a><div class="top-actions"><span class="privacy"><i></i> <span data-t="local">On-device</span></span><button id="lang" title="Change language">UZ</button><a class="button github" href="https://github.com/zimiDev/yolo-webcam" target="_blank" rel="noopener">GitHub ↗</a><a class="button star" href="https://github.com/zimiDev/yolo-webcam" target="_blank" rel="noopener">☆ <span data-t="star">Star</span></a></div></header>
+<main class="layout">
+<section class="workspace">
+<div class="heading"><div><p class="eyebrow">COMPUTER VISION</p><h1 data-t="title">See what your camera sees.</h1><p class="sub" data-t="subtitle">Real-time object detection, directly in your browser.</p></div><span id="sourceBadge" class="tag" data-t="standby">Standby</span></div>
+<div id="stage" class="stage">
+<div class="stagebar"><span class="stage-label"><span class="dot"></span> <span id="feedLabel">PREVIEW</span></span><button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button></div>
+<video id="video" playsinline muted autoplay hidden></video><img id="image" alt="Detection sample" hidden><canvas id="overlay" aria-hidden="true"></canvas>
+<div id="intro"><img src="demo.jpg" alt="Example of YOLO object detection" class="sample"><div class="shade"></div><div class="intro-content"><span class="tag" data-t="example">Example output</span><h2 data-t="startTitle">Start detecting.</h2><p data-t="startDesc">Use your camera or test an image. No video is uploaded.</p><div class="intro-actions"><button class="primary" id="start"><span class="camera-icon">◉</span> <span data-t="start">Start camera</span></button><button id="demo" data-t="demo">Try sample</button><button id="upload" data-t="upload">Upload image</button><input id="file" type="file" accept="image/*" hidden></div></div></div>
+<div id="loading" class="loading" hidden><span id="loadingText">Loading model…</span><progress id="progress" max="100"></progress></div>
+<p id="message" class="error" role="alert" hidden></p>
+<div class="stagefooter" id="bar" hidden><button id="stop" data-t="stop">Stop</button><button id="flip" data-t="flip" hidden>Flip camera</button><button id="snap" data-t="snap">Snapshot ↓</button></div>
+</div>
+<div class="metrics"><article><span data-t="fps">Detection FPS</span><strong id="fps">—</strong><small data-t="fpsNote">Updates / second</small></article><article><span data-t="latency">Processing latency</span><strong id="latency">—</strong><small data-t="latencyNote">Worker processing</small></article><article><span data-t="objects">Objects detected</span><strong id="count">—</strong><small data-t="objectsNote">Current frame</small></article></div>
 </section>
-
-<footer id="bar" hidden>
-  <div id="readout"><strong id="seen" aria-live="off">Model yuklanmoqda…</strong><span id="speed"></span></div>
-  <label id="confidence">Aniqlik chegarasi <output id="confValue">40%</output>
-    <input id="conf" type="range" min="0.2" max="0.8" step="0.05" value="0.4"></label>
-  <div id="actions">
-    <button id="flip" hidden>Kamerani almashtirish</button>
-    <button id="snap">Rasmga olish</button>
-  </div>
-</footer>
-<script type="module" src="app.js"></script>
-</body>
-</html>
+<aside class="panel"><div class="panel-inner"><h2 data-t="settings">Detection settings</h2><p class="muted" data-t="modelLabel">Select model</p><div class="modes" role="group" aria-label="Detection mode"><button id="fast" class="mode selected" aria-pressed="true"><span class="mode-top"><strong>Fast</strong><span class="radio"></span></span><span class="mode-description" data-t="fastDesc">80 classes · ~13 MB</span><small data-t="fastNote">Best for real-time speed</small></button><button id="full" class="mode" aria-pressed="false"><span class="mode-top"><strong>Full</strong><span class="radio"></span></span><span class="mode-description" data-t="fullDesc">Up to 1,500 classes · ~67 MB</span><small data-t="fullNote">Expanded vocabulary</small></button></div>
+<div class="control"><label for="conf"><span data-t="confidence">Confidence threshold</span><output id="confValue">40%</output></label><input id="conf" type="range" min=".2" max=".8" value=".4" step=".05"><div class="range-label"><span>20%</span><span>80%</span></div></div>
+<div class="control"><label class="check"><input id="face" type="checkbox"><span data-t="face">Optional face-based label guesses</span></label><small data-t="faceNote">May be inaccurate; loads a separate model.</small></div>
+<div class="status"><span data-t="engine">Engine</span><strong id="engine">—</strong></div>
+<div class="status"><span data-t="state">Model status</span><strong id="seen">Standby</strong></div>
+</div><div class="panel-inner detections"><div class="det-heading"><h2 data-t="detections">Detections</h2><span id="unique" class="tag">0</span></div><ul id="list"><li class="empty" data-t="empty">No detections yet.</li></ul></div></aside>
+</main><footer class="foot"><span data-t="footer">No server-side video processing. Model files are downloaded to your device.</span><a href="https://zimi.uz" target="_blank" rel="noopener">Built by zimiDev ↗</a></footer>
+<script type="module" src="app.js?v=2"></script>
+</body></html>
