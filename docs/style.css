@@ -17,13 +17,19 @@ body {
 
 #intro {
   position: absolute; inset: 0; overflow: auto;
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center;
   padding: 24px max(24px, 10vw); background: var(--ink);
 }
 h1 { margin: 0 0 12px; max-width: 14ch; font-size: clamp(2.2rem, 8vw, 4.5rem); line-height: 1.05; text-wrap: balance; }
 #intro p { margin: 0 0 24px; max-width: 46ch; }
 #intro .note { margin: 24px 0 0; color: var(--muted); font-size: .9rem; }
 #intro #message { margin: 20px 0 0; padding-left: 14px; border-left: 3px solid var(--amber); }
+#intro #modeLabel { margin-bottom: 16px; }
+#modeLabel { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: .875rem; }
+#mode {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--text); font: 1rem system-ui, sans-serif; cursor: pointer;
+}
 
 button {
   min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px;

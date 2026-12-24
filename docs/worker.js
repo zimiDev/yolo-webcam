@@ -8,11 +8,9 @@ const BACKENDS = {
   wasm: { file: "ort.wasm.min.mjs", size: 320 }, // smaller input keeps CPUs usable
 };
 
-// Two models on the same frame; `offset` is the global id of a model's first class.
-const MODELS = [
-  { url: "./yolov8n.onnx", offset: 0 }, // the 80 COCO classes
-  { url: "./yolo-world-1420.onnx", offset: 80 }, // everything else
-];
+// `offset` is the global id of a model's first class.
+const COCO = { url: "./yolov8n.onnx", offset: 0 };
+const WORLD = { url: "./yolo-world-1420.onnx", offset: 80 };
 
 // YOLO-World is ~6x slower than yolov8n on wasm, so it runs on every Nth frame
 // and its last boxes are shown in between; people and COCO objects stay live.
@@ -21,8 +19,8 @@ const WORLD_EVERY = 6;
 let ort, sessions, size, canvas, ctx;
 let frame = 0, worldBoxes = [];
 
-async function download(urls) {
-  const responses = await Promise.all(urls.map((url) => fetch(url)));
+async function download(models) {
+  const responses = await Promise.all(models.map(({ url }) => fetch(url)));
   const failed = responses.find((res) => !res.ok);
   if (failed) throw new Error(`model: HTTP ${failed.status}`);
   // Progress needs every size, and compressed responses report the wrong one.
@@ -30,7 +28,7 @@ async function download(urls) {
     res.headers.get("content-encoding") ? 0 : Number(res.headers.get("content-length")));
   const total = sizes.every(Boolean) ? sizes.reduce((a, b) => a + b) : 0;
   let got = 0;
-  return Promise.all(responses.map(async (res) => {
+  return Promise.all(responses.map(async (res, i) => {
     const reader = res.body.getReader();
     const chunks = [];
     for (;;) {
@@ -40,7 +38,8 @@ async function download(urls) {
       got += value.length;
       if (total) postMessage({ type: "progress", value: got / total });
     }
-    return new Uint8Array(await new Blob(chunks).arrayBuffer());
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    return { bytes, offset: models[i].offset };
   }));
 }
 
@@ -58,15 +57,15 @@ async function start(backend, models) {
   ort.env.wasm.numThreads = 1; // GitHub Pages is not cross-origin isolated
   size = BACKENDS[backend].size;
   sessions = [];
-  for (const [i, model] of models.entries()) {
-    const session = await ort.InferenceSession.create(model, { executionProviders: [backend] });
+  for (const { bytes, offset } of models) {
+    const session = await ort.InferenceSession.create(bytes, { executionProviders: [backend] });
     await infer(session, new Float32Array(3 * size * size)); // warm-up, and proof it works
-    sessions.push({ session, offset: MODELS[i].offset });
+    sessions.push({ session, offset });
   }
 }
 
-async function init(forced) {
-  const models = await download(MODELS.map((m) => m.url));
+async function init(forced, mode) {
+  const models = await download(mode === "full" ? [COCO, WORLD] : [COCO]);
   postMessage({ type: "preparing" });
   let backend = "wasm";
   // Opt-in only: on Intel Gen12 graphics WebGPU returned different, wrong boxes from run to run.
@@ -105,11 +104,13 @@ async function detect(bitmap, conf) {
   const [coco, world] = sessions; // one at a time: wasm cannot run them together
   let { data, dims } = await infer(coco.session, pixels);
   const boxes = decode(data, dims, box, width, height, conf, coco.offset);
-  if (frame++ % WORLD_EVERY === 0) {
-    ({ data, dims } = await infer(world.session, pixels));
-    worldBoxes = decode(data, dims, box, width, height, conf, world.offset);
+  if (world) {
+    if (frame++ % WORLD_EVERY === 0) {
+      ({ data, dims } = await infer(world.session, pixels));
+      worldBoxes = decode(data, dims, box, width, height, conf, world.offset);
+    }
+    boxes.push(...worldBoxes.map((b) => ({ ...b })));
   }
-  boxes.push(...worldBoxes.map((b) => ({ ...b })));
   await addGender(bitmap, boxes).catch((error) => console.warn("Gender check failed", error));
   bitmap.close();
   postMessage({ type: "result", width, height, boxes });
@@ -117,7 +118,7 @@ async function detect(bitmap, conf) {
 
 onmessage = async ({ data }) => {
   try {
-    if (data.type === "init") await init(data.backend);
+    if (data.type === "init") await init(data.backend, data.mode);
     else await detect(data.bitmap, data.conf);
   } catch (error) {
     postMessage({ type: "error", message: String(error?.message ?? error) });

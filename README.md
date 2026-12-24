@@ -1,6 +1,6 @@
 # 🎥 YOLO Webcam
 
-Real-time detection of **1500 object classes** on a live webcam. Two models look at every frame and their results are merged:
+Real-time detection of up to **1500 object classes** on a live webcam. The browser starts in Fast mode with 80 classes. Full mode and the desktop default combine both models below.
 
 | Model | Classes |
 |---|---|
@@ -17,9 +17,14 @@ Real-time detection of **1500 object classes** on a live webcam. Two models look
 
 ## 🌐 Web version
 
-The site in `docs/` runs both models inside the browser with ONNX Runtime Web: WebAssembly on the CPU at 320 px. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek; all 1500 class names are shown in English.
+The site in `docs/` runs detection in the browser with ONNX Runtime Web. It uses WebAssembly on the CPU at 320 px by default. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface is in Uzbek; all 1500 class names are shown in English.
 
-The first visit downloads both models, about 67 MB (54 MB YOLO-World and 13 MB YOLOv8n), so prefer Wi-Fi on a phone. It is slow on a CPU, see [Speed](#-speed).
+Choose a mode before starting the camera or switch while it runs. Switching restarts detection and keeps the camera open.
+
+- **Fast (default)** detects 80 COCO classes with YOLOv8n (about 13 MB). It never requests YOLO-World.
+- **Full** detects 1500 classes with YOLOv8n and YOLO-World (about 67 MB total). It runs more slowly on a CPU. See [Speed](#-speed).
+
+These sizes cover the object detectors only. The runtime and face models load separately in both modes.
 
 When a face is visible, the person is labelled `erkak` (male) or `ayol` (female) by the pretrained [face-api](https://github.com/vladmandic/face-api) models (MIT), averaged over frames. Below 75% confidence the label stays `person`. The desktop version does not have this.
 
@@ -95,7 +100,7 @@ Model time per frame on the sample image (810×1080), Intel Core i7-1165G7, CPU 
 | 640 (default) | about 250 ms (4 FPS) | about 40 ms |
 | 320 | about 85 ms (12 FPS) | about 18 ms |
 
-The web version runs YOLOv8n on every frame but YOLO-World only on every 6th (`WORLD_EVERY` in `docs/worker.js`), showing its last boxes in between, so people and the other COCO objects stay live while rarer objects update about once a second. Its WebAssembly path at 320 px, run in Node on the same machine, averaged about **255 ms per frame (4 FPS)**; with YOLO-World on every frame it was about 720 ms, and YOLOv8n alone about 115 ms. It has not been timed in a browser or on a phone.
+Both web modes run YOLOv8n on every frame. Full also runs YOLO-World on the first frame and every sixth frame after that (`WORLD_EVERY` in `docs/worker.js`), showing its last boxes in between, so people and the other COCO objects stay live while rarer objects update about once a second. In Node on the same machine, Full at 320 px with WebAssembly averaged about **255 ms per frame (4 FPS)**. Running YOLO-World on every frame took about 720 ms, and YOLOv8n alone took about 115 ms. It has not been timed in a browser or on a phone.
 
 ## ⚠️ Limitations
 
@@ -114,6 +119,7 @@ Both versions process video locally, and `captures/` is ignored by git.
 ```bash
 pip install pytest
 python -m pytest
+node --test tests/*.test.mjs  # Node 22.15+ or 24, no webcam or weights needed
 ```
 
 ## 📄 Credits and license
