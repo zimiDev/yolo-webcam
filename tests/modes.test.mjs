@@ -98,17 +98,30 @@ test("WebGPU fallback reuses just the Fast weights", async (t) => {
 
 test("switching modes keeps the camera, discards stale results and closes pending frames", async () => {
   const html = await readFile(new URL("../docs/index.html", import.meta.url), "utf8");
-  assert.match(html, /<option value="fast" selected>Fast · 80 /);
-  assert.match(html, /<option value="full">Full · 1500 /);
-  const ui = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, {}]));
-  ui.mode.value = "fast";
-  ui.speed.dataset = {};
-  ui.overlay.getContext = () => ({});
-  ui.confidence.before = (label) => assert.equal(label, ui.modeLabel);
-  Object.assign(ui.video, { play() {}, classList: { toggle() {} }, readyState: 2, videoWidth: 320 });
-  const stream = { getVideoTracks: () => [{ getSettings: () => ({}) }] };
+  assert.match(html, /<button id="fast" class="mode selected" aria-pressed="true">/);
+  assert.match(html, /<button id="full" class="mode" aria-pressed="false">/);
+  const element = () => ({
+    classList: { toggle() {} },
+    setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; },
+    append() {},
+    replaceChildren() {},
+  });
+  const ui = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, element()]));
+  ui.overlay.getContext = () => ({ setTransform() {}, clearRect() {} });
+  Object.assign(ui.overlay, { clientWidth: 320, clientHeight: 320 });
+  Object.assign(ui.video, { play() {}, readyState: 2, videoWidth: 320 });
+  ui.face.checked = false;
+  const stream = { getVideoTracks: () => [{ getSettings: () => ({}) }], getTracks: () => [] };
   navigator.mediaDevices = { getUserMedia: async () => stream, enumerateDevices: async () => [] };
-  globalThis.document = { getElementById: (id) => ui[id] };
+  globalThis.document = {
+    getElementById: (id) => ui[id],
+    documentElement: {},
+    querySelectorAll: () => [],
+    createElement: element,
+  };
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  globalThis.ResizeObserver = class { observe() {} };
   globalThis.window = { devicePixelRatio: 1 };
   globalThis.location = { search: "?backend=webgpu" };
   globalThis.addEventListener = () => {};
@@ -123,9 +136,10 @@ test("switching modes keeps the camera, discards stale results and closes pendin
   };
   await import("../docs/app.js");
   await ui.start.onclick();
-  assert.deepEqual(workers[0].sent, { type: "init", mode: "fast", backend: "webgpu" });
-  ui.mode.value = "full";
-  ui.mode.onchange();
+  assert.deepEqual(workers[0].sent, { type: "init", mode: "fast", backend: "webgpu", face: false });
+  ui.full.onclick();
+  assert.equal(ui.full["aria-pressed"], "true");
+  assert.equal(ui.fast["aria-pressed"], "false");
   assert.equal(workers[0].stopped, true);
   const full = workers[1];
   assert.equal(full.sent.mode, "full");
@@ -133,15 +147,15 @@ test("switching modes keeps the camera, discards stale results and closes pendin
   const pending = Promise.withResolvers();
   globalThis.createImageBitmap = () => pending.promise;
   const inFlight = nextFrame();
-  ui.mode.value = "fast";
-  ui.mode.onchange();
+  ui.fast.onclick();
   assert.equal(full.stopped, true);
+  assert.equal(ui.fast["aria-pressed"], "true");
   let closed = false;
   pending.resolve({ close() { closed = true; } });
   await inFlight;
   assert.equal(closed, true);
   full.emit({ type: "result", boxes: [{ cls: 1499 }] });
-  assert.equal(ui.seen.textContent, "Model yuklanmoqda…");
+  assert.equal(ui.seen.textContent, "Downloading model…");
   assert.equal(ui.video.srcObject, stream);
-  assert.deepEqual(workers[2].sent, { type: "init", mode: "fast", backend: "webgpu" });
+  assert.deepEqual(workers[2].sent, { type: "init", mode: "fast", backend: "webgpu", face: false });
 });
