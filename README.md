@@ -15,6 +15,8 @@ Real-time detection of up to **1500 object classes** on a live webcam. The brows
 
 ![Detections on a sample image](assets/demo.jpg)
 
+[![Regression tests](https://github.com/zimiDev/yolo-webcam/actions/workflows/tests.yml/badge.svg)](https://github.com/zimiDev/yolo-webcam/actions/workflows/tests.yml)
+
 ## 🌐 Web version
 
 The site in `docs/` runs detection in the browser with ONNX Runtime Web. It uses WebAssembly on the CPU at 320 px by default. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface supports English and Uzbek; class names are shown in English. It offers a local image test (the bundled sample is an already-annotated example), camera start/stop, fullscreen, snapshots, and live processing metrics.
