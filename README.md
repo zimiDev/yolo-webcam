@@ -102,7 +102,7 @@ Model time per frame on the sample image (810×1080), Intel Core i7-1165G7, CPU 
 | 640 (default) | about 250 ms (4 FPS) | about 40 ms |
 | 320 | about 85 ms (12 FPS) | about 18 ms |
 
-Both web modes run YOLOv8n on every frame. Full also runs YOLO-World on the first frame and every sixth frame after that (`WORLD_EVERY` in `docs/worker.js`), showing its last boxes in between, so people and the other COCO objects stay live while rarer objects update about once a second. In Node on the same machine, Full at 320 px with WebAssembly averaged about **255 ms per frame (4 FPS)**. Running YOLO-World on every frame took about 720 ms, and YOLOv8n alone took about 115 ms. It has not been timed in a browser or on a phone.
+Both web modes run YOLOv8n on every frame. Full also runs YOLO-World on the first frame and every sixth frame after that (`WORLD_EVERY` in `docs/worker.js`), showing its last boxes in between, so people and the other COCO objects stay live while rarer objects update about once a second. In Node on the same machine, Full at 320 px with WebAssembly averaged about **255 ms per frame (4 FPS)**. Running YOLO-World on every frame took about 720 ms, and YOLOv8n alone took about 115 ms. A single-image browser smoke test is documented below; physical webcam speed and phone performance remain unmeasured.
 
 ### Reproduce live camera benchmarks (opt-in)
 
@@ -112,6 +112,18 @@ Both web modes run YOLOv8n on every frame. Full also runs YOLO-World on the firs
 4. For Fast mode, reload with the Network panel open, disable cache and verify no request for `yolo-world-1420.onnx`. Record accuracy separately on an annotated, licensed test set; latency is not accuracy.
 
 No new real-camera measurement is claimed until these steps are completed on a physical device.
+
+### Live-site image smoke test — 2026-12-28
+
+The deployed site was opened in a desktop cloud browser using CPU/WASM, 40% confidence, and the bundled previously annotated sample. The visible model status reached Ready in Fast, Full and Fast again.
+
+| Mode | Objects shown | UI-reported worker latency |
+|---|---:|---:|
+| Fast | 3 | 150 ms |
+| Full | 6 | 859 ms |
+| Fast after switching back | 3 | 135 ms |
+
+These are individual sample-image measurements, not averages or live camera FPS. The test verified switching and visible inference output, not object accuracy or model network traffic. The independent source/regression checks establish Fast's model-selection behavior; browser network traces and physical camera measurements are still required for end-to-end evidence.
 
 ## ⚠️ Limitations
 
