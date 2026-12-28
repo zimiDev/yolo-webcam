@@ -17,7 +17,7 @@ const WORLD = { url: "./yolo-world-1420.onnx", offset: 80 };
 const WORLD_EVERY = 6;
 
 let ort, sessions, size, canvas, ctx;
-let frame = 0, worldBoxes = [], lastConf;
+let frame = 0, worldBoxes = [], lastConf, lastWidth, lastHeight;
 let pixels;
 
 async function download(models) {
@@ -107,22 +107,26 @@ async function detect(bitmap, conf) {
   let { data, dims } = await infer(coco.session, pixels);
   const boxes = decode(data, dims, box, width, height, conf, coco.offset);
   if (world) {
-    if (frame++ % WORLD_EVERY === 0 || lastConf !== conf) {
+    if (frame++ % WORLD_EVERY === 0 || lastConf !== conf || lastWidth !== width || lastHeight !== height) {
       ({ data, dims } = await infer(world.session, pixels));
       worldBoxes = decode(data, dims, box, width, height, conf, world.offset);
     }
     lastConf = conf;
+    lastWidth = width;
+    lastHeight = height;
     boxes.push(...worldBoxes.map((b) => ({ ...b })));
   }
   await addGender(bitmap, boxes).catch((error) => console.warn("Gender check failed", error));
-  bitmap.close();
   postMessage({ type: "result", width, height, boxes, ms: performance.now() - started });
 }
 
 onmessage = async ({ data }) => {
   try {
     if (data.type === "init") await init(data.backend, data.mode, data.face);
-    else await detect(data.bitmap, data.conf);
+    else {
+      try { await detect(data.bitmap, data.conf); }
+      finally { data.bitmap?.close(); }
+    }
   } catch (error) {
     postMessage({ type: "error", message: String(error?.message ?? error) });
   }
