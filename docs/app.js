@@ -1,4 +1,7 @@
 import { CLASSES } from "./classes.js";
+import { createBenchmark } from "./benchmark.mjs";
+const benchmarkEnabled=new URLSearchParams(location.search).get("benchmark")==="1";
+let benchmark=null, benchmarkBackend=null;
 const $=id=>document.getElementById(id);
 const video=$("video"), image=$("image"), overlay=$("overlay"),ctx=overlay.getContext("2d");
 const translations={
@@ -52,14 +55,15 @@ $("flip").onclick=()=>{facing=facing==="user"?"environment":"user";startCamera()
 function selectMode(next){if(next===mode)return;mode=next;for(const x of ["fast","full"]){$(x).classList.toggle("selected",x===mode);$(x).setAttribute("aria-pressed",String(x===mode))}if(source)startWorker()}
 $("fast").onclick=()=>selectMode("fast");$("full").onclick=()=>selectMode("full");$("face").onchange=()=>{if(source)startWorker()};
 function startWorker(){
+  benchmark=benchmarkEnabled?createBenchmark():null; benchmarkBackend=null;
   stopWorker();clearError();resetMetrics();faceError=false;progress=null;$("engine").textContent="—";setPhase("loading");needsFrame=true;
-  const current=new Worker("./worker.js?v=2",{type:"module"});worker=current;
+  const current=new Worker("./worker.js?v=3",{type:"module"});worker=current;
   current.onmessage=({data})=>{if(current!==worker)return;
     if(data.type==="progress"){progress=data.value;renderStatus()}
     else if(data.type==="preparing")setPhase("preparing");
-    else if(data.type==="ready"){ready=true;$("engine").textContent=data.backend==="webgpu"?"WebGPU":"CPU / WASM";setPhase("ready")}
+    else if(data.type==="ready"){benchmarkBackend=data.backend;ready=true;$("engine").textContent=data.backend==="webgpu"?"WebGPU":"CPU / WASM";setPhase("ready")}
     else if(data.type==="noGender"){faceError=true;renderStatus()}
-    else if(data.type==="result"){busy=false;last=data;const now=performance.now();if(source==="camera"&&lastTime){const n=1000/(now-lastTime);fps=fps?fps*.85+n*.15:n}lastTime=now;$("fps").textContent=source==="camera"&&fps?fps.toFixed(1):"—";$("latency").textContent=Number.isFinite(data.ms)?Math.round(data.ms)+" ms":"—";$("count").textContent=data.boxes.length;renderResults();draw()}
+    else if(data.type==="result"){busy=false;last=data;const now=performance.now();if(source==="camera"&&benchmark){const report=benchmark.record(data.ms,now);if(report)console.info("[YOLO local benchmark]",{...report,mode,backend:benchmarkBackend,width:data.width,height:data.height,warmup_frames:10});}if(source==="camera"&&lastTime){const n=1000/(now-lastTime);fps=fps?fps*.85+n*.15:n}lastTime=now;$("fps").textContent=source==="camera"&&fps?fps.toFixed(1):"—";$("latency").textContent=Number.isFinite(data.ms)?Math.round(data.ms)+" ms":"—";$("count").textContent=data.boxes.length;renderResults();draw()}
     else if(data.type==="error"){stopWorker();setPhase("error");showError(data.message)}
   };
   current.onerror=e=>{if(current===worker){stopWorker();setPhase("error");showError(e.message||t("error"))}};

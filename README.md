@@ -104,6 +104,15 @@ Model time per frame on the sample image (810×1080), Intel Core i7-1165G7, CPU 
 
 Both web modes run YOLOv8n on every frame. Full also runs YOLO-World on the first frame and every sixth frame after that (`WORLD_EVERY` in `docs/worker.js`), showing its last boxes in between, so people and the other COCO objects stay live while rarer objects update about once a second. In Node on the same machine, Full at 320 px with WebAssembly averaged about **255 ms per frame (4 FPS)**. Running YOLO-World on every frame took about 720 ms, and YOLOv8n alone took about 115 ms. It has not been timed in a browser or on a phone.
 
+### Reproduce live camera benchmarks (opt-in)
+
+1. Open [the benchmark-enabled demo](https://zimidev.github.io/yolo-webcam/?benchmark=1) in a supported browser. Open Developer Tools → Console.
+2. Start the camera in Fast mode and keep the tab visible until `[YOLO local benchmark]` appears. Repeat in Full mode; changing mode starts a fresh measurement.
+3. Record device/browser, model mode, execution backend, source dimensions, mean/p50/p95 worker latency, and detection FPS. The report excludes the first 10 detections and measures the following 60. It includes no images and is not uploaded. The detection FPS is result updates per second, not camera capture FPS.
+4. For Fast mode, reload with the Network panel open, disable cache and verify no request for `yolo-world-1420.onnx`. Record accuracy separately on an annotated, licensed test set; latency is not accuracy.
+
+No new real-camera measurement is claimed until these steps are completed on a physical device.
+
 ## ⚠️ Limitations
 
 - **Why two models:** YOLO-World alone, given all 1500 names, often missed people. On the sample image its best `person` score was about 0.3, below the threshold of 0.4, against about 0.9 with only the 80 COCO names. So YOLOv8n keeps the COCO classes, at the cost of speed and a bigger download.
