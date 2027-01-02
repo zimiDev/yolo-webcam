@@ -47,7 +47,7 @@ async function startCamera(){
 }
 $("start").onclick=startCamera;
 async function startImage(url,isSample=false){stop();const id=generation;objectURL=isSample?null:url;mirrored=false;image.src=url;try{await image.decode();if(id!==generation)return;image.hidden=false;active(isSample?"sample":"image")}catch(e){if(id===generation){stop();showError(t("imageError"))}}}
-$("demo").onclick=()=>startImage("demo.jpg",true);
+$("demo").onclick=()=>startImage("sample.jpg",true);
 $("upload").onclick=()=>$("file").click();
 $("file").onchange=()=>{const f=$("file").files[0];if(f)startImage(URL.createObjectURL(f));$("file").value=""};
 $("stop").onclick=stop;

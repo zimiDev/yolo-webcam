@@ -19,7 +19,7 @@ Real-time detection of up to **1500 object classes** on a live webcam. The brows
 
 ## 🌐 Web version
 
-The site in `docs/` runs detection in the browser with ONNX Runtime Web. It uses WebAssembly on the CPU at 320 px by default. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface supports English and Uzbek; class names are shown in English. It offers a local image test (the bundled sample is an already-annotated example), camera start/stop, fullscreen, snapshots, and live processing metrics.
+The site in `docs/` runs detection in the browser with ONNX Runtime Web. It uses WebAssembly on the CPU at 320 px by default. Adding `?backend=webgpu` to the address uses the GPU at 640 px, but it is off by default because it gave random wrong boxes on Intel Gen12 graphics. There is no server, and video never leaves the device. The interface supports English and Uzbek; class names are shown in English. It offers a local image test (a clean sample photo is bundled), camera start/stop, fullscreen, snapshots, and live processing metrics.
 
 Choose a mode before starting the camera or switch while it runs. Switching restarts detection and keeps the camera open.
 
@@ -115,7 +115,7 @@ No new real-camera measurement is claimed until these steps are completed on a p
 
 ### Live-site image smoke test — 2026-12-28
 
-The deployed site was opened in a desktop cloud browser using CPU/WASM, 40% confidence, and the bundled previously annotated sample. The visible model status reached Ready in Fast, Full and Fast again.
+The deployed site was opened in a desktop cloud browser using CPU/WASM, 40% confidence, and the sample bundled at the time, which already had boxes drawn on it. The visible model status reached Ready in Fast, Full and Fast again.
 
 | Mode | Objects shown | UI-reported worker latency |
 |---|---:|---:|
